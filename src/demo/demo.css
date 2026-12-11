@@ -1,0 +1,118 @@
+/* 示範版的切換列：浮在右下角，可以收起來 */
+.demo-bar {
+  position: fixed;
+  right: max(10px, env(safe-area-inset-right));
+  bottom: calc(10px + env(safe-area-inset-bottom));
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  max-width: min(340px, calc(100vw - 20px));
+  padding: 8px;
+  background: var(--ink);
+  color: var(--paper);
+  border: var(--border-thin) solid var(--volt);
+  box-shadow: 4px 4px 0 var(--violet);
+  font-size: 13px;
+}
+.demo-bar-min {
+  padding: 4px;
+}
+.demo-tag {
+  border: 0;
+  background: var(--volt);
+  color: var(--ink);
+  font-family: var(--font-label);
+  font-size: 12px;
+  padding: 4px 8px;
+  min-height: 28px;
+}
+.demo-views {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.demo-views button {
+  min-height: 36px;
+  padding: 4px 10px;
+  border: 1.5px solid var(--paper);
+  background: transparent;
+  color: var(--paper);
+  font-weight: 800;
+  font-size: 13px;
+}
+.demo-views button.on {
+  background: var(--volt);
+  border-color: var(--volt);
+  color: var(--ink);
+}
+.demo-phase {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  font-weight: 700;
+}
+.demo-phase span {
+  margin-right: 4px;
+  color: var(--ink-300);
+}
+.demo-phase button {
+  padding: 4px 8px;
+  border: 1px solid var(--ink-300);
+  background: transparent;
+  color: var(--paper);
+  font: inherit;
+  cursor: pointer;
+}
+.demo-phase button.on {
+  border-color: var(--volt);
+  background: var(--volt);
+  color: var(--ink);
+}
+.demo-hint {
+  margin: 0;
+  color: var(--ink-200);
+  text-align: right;
+  line-height: 1.4;
+}
+.demo-sim {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.demo-sim input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--volt);
+}
+.demo-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.demo-replay {
+  padding: 4px 10px;
+  border: 1px solid var(--volt);
+  background: transparent;
+  color: var(--volt);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.demo-replay:hover {
+  background: var(--volt);
+  color: var(--ink);
+}
+/* 提示訊息往上移，不被切換列蓋住 */
+.toast {
+  bottom: calc(150px + env(safe-area-inset-bottom));
+}
