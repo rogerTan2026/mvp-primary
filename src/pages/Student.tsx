@@ -823,7 +823,9 @@ function MyMvp(p: {
         <input
           id="mvp-url"
           class="text-input"
-          type="url"
+          // 用 text 而不是 url：瀏覽器的 url 檢查會擋掉沒寫 https:// 的網址（還跳英文提示），
+          // 這裡自己檢查、自動補 https://（inputMode 仍是 url，手機會跳網址鍵盤）
+          type="text"
           inputMode="url"
           value={url}
           onInput={(e) => setUrl((e.target as HTMLInputElement).value)}
