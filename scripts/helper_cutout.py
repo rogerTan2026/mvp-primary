@@ -10,6 +10,7 @@
 - 柔化 GIF 抖動雜點、用 premultiplied 平均縮小：邊緣平滑，不帶綠也不帶黑。
 - 透明區填上鄰近顏色，壓縮時不滲色。
 - 用 AVIF：比 WebP 小很多（同樣的動畫 WebP 要 4 MB 以上）。
+- 每一格都用（24 fps）；飄進來播 1.5 倍速，才不會又卡又慢。
 """
 import sys
 from PIL import Image
@@ -79,14 +80,16 @@ def main(path: str) -> None:
 
     out = 'src/ui/helper/'
 
-    def save(name, idx, loop, d=None):
+    def save(name, idx, loop, speed=1.0, d=None):
+        """每一格都用（24 fps，動作才順）；speed > 1 播快一點"""
         fs = [F(i) for i in idx]
-        ds = d if d else [durs[i] + durs[min(i + 1, len(durs) - 1)] for i in idx]  # 每兩格取一格（12 fps）
-        fs[0].save(out + name, save_all=True, append_images=fs[1:], duration=ds, loop=loop, quality=62, speed=6)
+        ds = [d] * len(idx) if d else [round(durs[i] / speed) for i in idx]
+        fs[0].save(out + name, save_all=True, append_images=fs[1:], duration=ds, loop=loop, quality=60, speed=6)
+        print(name, len(fs), 'frames', sum(ds), 'ms')
 
-    save('arrive.avif', range(10, 127, 2), 1)  # 飄進來（第 10 格是探頭的樣子；76 格左右停好）
-    save('idle.avif', range(127, 207, 2), 0)  # 待機眨眼：127→207 接回去最順
-    save('leave.avif', list(range(126, 9, -6)), 1, 60)  # 飄回去（倒著播、快）
+    save('arrive.avif', range(10, 127), 1, speed=1.5)  # 飄進來（第 10 格是探頭的樣子；76 格左右停好），1.5 倍速
+    save('idle.avif', range(127, 207), 0)  # 待機眨眼：127→207 接回去最順（原速）
+    save('leave.avif', list(range(126, 9, -3)), 1, d=30)  # 飄回去（倒著播、快）
     F(10).save(out + 'peek.webp', quality=85, method=6, alpha_quality=95, exact=True)  # 探頭
     F(127).save(out + 'still.webp', quality=82, method=6, alpha_quality=95, exact=True)  # 不支援 AVIF 時用
 

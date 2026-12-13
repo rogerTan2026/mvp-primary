@@ -3205,6 +3205,11 @@ body::after {
     -webkit-backdrop-filter: blur(0.5px);
     backdrop-filter: blur(0.5px);
   }
+  /* 小幫手出來時先關掉模糊（模糊層在動畫上面，每一格都要重算整個畫面，動畫會卡）；掃描線、暗角保留 */
+  html.helper-out body::after {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
 }
 /* ---------- 作品簡述 ---------- */
 .required {

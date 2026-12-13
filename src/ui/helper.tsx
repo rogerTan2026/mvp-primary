@@ -10,10 +10,15 @@ import leaveAvif from "./helper/leave.avif";
 import peekUrl from "./helper/peek.webp";
 import stillUrl from "./helper/still.webp";
 
-/** 飄進來整段的長度；停好（2.8 秒）就先冒出對話框，播完再換成待機眨眼 */
-const ARRIVE_MS = 4910;
-const BALLOON_MS = 2800;
-const LEAVE_MS = 1200;
+/** 飄進來整段的長度（24 fps、1.5 倍速）；停好（約 1.8 秒）就先冒出對話框，播完再換成待機眨眼 */
+const ARRIVE_MS = 3273;
+const BALLOON_MS = 1830;
+const LEAVE_MS = 1170;
+
+/** 小幫手出來時暫停整頁的 CRT 模糊：模糊層蓋在動畫上面，每一格都要重算整個畫面，動畫會卡 */
+function setHelperOut(out: boolean) {
+  document.documentElement.classList.toggle("helper-out", out);
+}
 
 /** 瀏覽器看不看得懂 AVIF（2×2 的小圖試解一次） */
 const AVIF_TEST =
@@ -87,9 +92,25 @@ export function Helper({
       window.clearTimeout(timer.current);
       window.clearTimeout(timer2.current);
       if (lastBlob.current) URL.revokeObjectURL(lastBlob.current);
+      setHelperOut(false);
     },
     [],
   );
+
+  // 探頭以外（飄進來、待機、飄回去）都暫停模糊
+  useEffect(() => setHelperOut(phase !== "peek"), [phase]);
+
+  // 頁面閒下來後先在背景下載「飄進來」，第一次點就不用等（省流量模式、2G 不下載）
+  useEffect(() => {
+    const c = (
+      navigator as Navigator & {
+        connection?: { saveData?: boolean; effectiveType?: string };
+      }
+    ).connection;
+    if (c?.saveData || /2g/.test(c?.effectiveType ?? "")) return;
+    const t = window.setTimeout(prefetch, 4000);
+    return () => window.clearTimeout(t);
+  }, []);
 
   /** 滑鼠移上去、手指碰到時先下載「飄進來」（不在一進頁面就下載，省手機流量） */
   function prefetch() {
