@@ -256,9 +256,10 @@ function Login({
                 value={password}
                 onValue={setPassword}
                 placeholder="生日四碼，如 0403"
-                numeric
               />
-              <p class="login-hint">密碼是生日的月日四碼（4 月 3 日 → 0403）</p>
+              <p class="login-hint">
+                同學的密碼是生日的月日四碼（4 月 3 日 → 0403）；老師用管理員密碼
+              </p>
               {error && (
                 <p class="form-error" role="alert">
                   {error}

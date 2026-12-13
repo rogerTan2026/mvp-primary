@@ -17,7 +17,7 @@ const VIEWS: { id: View; label: string }[] = [
   { id: 'admin', label: '管理員' },
 ];
 const HINT: Record<View, string> = {
-  student: `試用：王小明（已上傳）、鄭詠晴（還沒上傳）或 ${DEMO_TEACHER}（老師帳號，一票算 3 票），密碼都是 ${DEMO_PASSWORD}。日期模擬成投票期間 12/23；要試上傳，階段切到「上傳中」（12/16）`,
+  student: `試用：王小明（已上傳）或 鄭詠晴（還沒上傳），密碼 ${DEMO_PASSWORD}；老師帳號 ${DEMO_TEACHER}，密碼同管理員 ${DEMO_ADMIN_PASSWORD}（一票算 3 票）。日期模擬成投票期間 12/23；要試上傳，階段切到「上傳中」（12/16）`,
   screen: '其他同學會陸續投票，看票數跳動與名次換位',
   admin: `管理員密碼：${DEMO_ADMIN_PASSWORD}。時間表和正式版一樣，日期模擬成 12/23（投票中）或 12/16（上傳中）；下載 CSV 在預覽裡不能用`,
   review: `老師 12/21 課堂用，自薦點評密碼：${DEMO_REVIEW_PASSWORD}（管理員密碼也能進）。回首頁按「首頁」`,

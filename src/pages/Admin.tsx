@@ -1098,7 +1098,7 @@ function Tracks(p: {
   );
 }
 
-/** 老師帳號：老師用姓名＋生日四碼登入學生頁，只投票；一票算 teacherWeight 票 */
+/** 老師帳號：老師用姓名＋管理員密碼登入學生頁，只投票；一票算 teacherWeight 票 */
 function Teachers(p: {
   data: AdminOverview;
   busy: boolean;
@@ -1109,7 +1109,6 @@ function Teachers(p: {
   ) => Promise<void>;
 }) {
   const [name, setName] = useState("");
-  const [bd, setBd] = useState("");
   const teachers = p.data.people.filter((x) => x.role === "teacher");
   const w = p.data.config.teacherWeight;
 
@@ -1117,11 +1116,10 @@ function Teachers(p: {
     e.preventDefault();
     await p.onAct(
       "vote_admin_teacher",
-      { name, birthday: bd },
-      `已設定老師帳號：${name.trim()}`,
+      { name },
+      `已新增老師帳號：${name.trim()}`,
     );
     setName("");
-    setBd("");
   }
 
   return (
@@ -1130,7 +1128,7 @@ function Teachers(p: {
         title="TEACHERS"
         help={
           <>
-            老師也在學生頁用「姓名＋生日四碼」登入，只投票、不上傳。老師一票算{" "}
+            老師在學生頁用「姓名＋管理員密碼」登入，只投票、不上傳。老師一票算{" "}
             {w}{" "}
             票，算進總分，但開票畫面不會標出來。重新匯入學生名單不會刪掉老師帳號。
           </>
@@ -1186,26 +1184,18 @@ function Teachers(p: {
           maxLength={40}
           onInput={(e) => setName((e.target as HTMLInputElement).value)}
         />
-        <input
-          class="text-input text-input-sm"
-          value={bd}
-          placeholder="生日四碼 0403"
-          aria-label="老師生日四碼"
-          inputMode="numeric"
-          maxLength={4}
-          onInput={(e) => setBd((e.target as HTMLInputElement).value)}
-        />
         <button
           class="btn btn-sm btn-solid"
           type="submit"
-          disabled={p.busy || !name.trim() || bd.trim().length !== 4}
+          disabled={p.busy || !name.trim()}
         >
-          新增／重設
+          新增
         </button>
       </form>
       <p class="muted teacher-note">
-        名單上的同學名字也可以設成老師（他的 MVP
-        會被刪除）。同名再按一次就是重設生日密碼。
+        老師的密碼一律是<strong>管理員密碼</strong>
+        （不用生日）；之後換管理員密碼，老師的也跟著換。名單上的同學名字也可以設成老師（他的
+        MVP 會被刪除）。
       </p>
     </Card>
   );

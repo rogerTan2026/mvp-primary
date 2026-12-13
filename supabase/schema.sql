@@ -6,7 +6,7 @@
 --   每人一份 MVP（網址＋作品名稱＋簡述＋賽道＋是否自薦），開放上傳後隨時可以修改；
 --   五條賽道（求職品牌、實用產品、創意互動、接案網站、海外與遠端），賽道內自己比，每條賽道前 2 名進決賽。
 --   每條賽道每人 2 票（管理員可改），投給不同的 MVP，不能投自己；票數即時公開。
---   老師也用姓名＋生日登入投票，老師一票算 3 票（管理員可改），算進總分但不標出來。
+--   老師用姓名＋管理員密碼登入投票（不用生日），老師一票算 3 票（管理員可改），算進總分但不標出來。
 --   上傳與投票各有時間表（預設 12/14 17:00～12/21 17:00 上傳、12/21 18:59～12/28 16:00 投票），管理員也可以手動開放或關閉。
 --   自薦是課堂點評用的（12/21），只有老師的自薦點評頁看得到，投票頁面不顯示。
 -- 這個檔案可以重複執行（會更新函式、保留資料）。
@@ -403,7 +403,7 @@ language sql stable set search_path = '' as $$
                'id', a.id,
                'name', a.name,
                'role', a.role,
-               'hasPassword', a.pw_hash is not null,
+               'hasPassword', a.pw_hash is not null or a.role = 'teacher',
                'lastSeen', vote.ms(a.last_seen),
                'entry', (select jsonb_build_object('title', e.title, 'summary', e.summary, 'track', e.track, 'url', e.url,
                                                    'selfRec', e.self_rec, 'reviewed', e.reviewed_at is not null,
@@ -440,7 +440,7 @@ begin
 end
 $$;
 
--- 登入：姓名＋生日四碼 → 發給手機一個憑證 token
+-- 登入：同學用姓名＋生日四碼；老師用姓名＋管理員密碼 → 發給手機一個憑證 token
 create or replace function public.vote_login(name text, password text) returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
 declare
@@ -457,18 +457,21 @@ begin
   if not found then
     return vote.err('not_in_roster', format('名單上查無「%s」，請確認姓名', left(vote.norm_name(v_input), 40)));
   end if;
-  if acc.pw_hash is null then
+  if acc.role <> 'teacher' and acc.pw_hash is null then
     return vote.err('no_password', '尚未設定密碼，請洽助教');
   end if;
   if acc.locked_until is not null and acc.locked_until > now() then
     return vote.err('locked', '錯太多次，1 分鐘後再試');
   end if;
-  if vote.pw_hash(acc.salt, coalesce(v_pw, '')) <> acc.pw_hash then
+  -- 老師帳號的密碼一律是管理員密碼（換管理員密碼，老師的也跟著換）
+  if (case when acc.role = 'teacher' then not vote.check_admin(v_pw)
+           else vote.pw_hash(acc.salt, coalesce(v_pw, '')) <> acc.pw_hash end) then
     update vote.account
        set fails = case when acc.fails + 1 >= 5 then 0 else acc.fails + 1 end,
            locked_until = case when acc.fails + 1 >= 5 then now() + interval '1 minute' end
      where id = acc.id;
-    return vote.err('bad_password', '密碼錯誤（生日四碼，如 0403）');
+    return vote.err('bad_password', case when acc.role = 'teacher' then '密碼錯誤（老師帳號用管理員密碼）'
+                                         else '密碼錯誤（生日四碼，如 0403）' end);
   end if;
   update vote.account set fails = 0, locked_until = null, last_seen = now() where id = acc.id;
   v_token := replace(gen_random_uuid()::text, '-', '') || replace(gen_random_uuid()::text, '-', '');
@@ -728,7 +731,7 @@ begin
     select * into acc from vote.account a where a.name_key = v_key;
     if not found then
       v_added := v_added || v_name;
-    elsif v_bd <> '' and (acc.pw_hash is null or vote.pw_hash(acc.salt, v_bd) <> acc.pw_hash) then
+    elsif acc.role = 'student' and v_bd <> '' and (acc.pw_hash is null or vote.pw_hash(acc.salt, v_bd) <> acc.pw_hash) then
       v_changed := v_changed || v_name;
     end if;
     v_keys := v_keys || v_key;
@@ -755,7 +758,8 @@ begin
       on conflict (name_key) do update set name = excluded.name
       returning id into v_id;
       select * into acc from vote.account a where a.id = v_id;
-      if v_bd <> '' and (acc.pw_hash is null or vote.pw_hash(acc.salt, v_bd) <> acc.pw_hash) then
+      -- 老師帳號用管理員密碼，名單上的生日不套用
+      if acc.role = 'student' and v_bd <> '' and (acc.pw_hash is null or vote.pw_hash(acc.salt, v_bd) <> acc.pw_hash) then
         perform vote.set_password(v_id, v_bd);
       end if;
     end loop;
@@ -804,14 +808,14 @@ begin
 end
 $$;
 
--- 老師帳號：新增（或把名單上的人設成老師）＋設定生日四碼密碼；remove = true 刪除這個老師帳號
+-- 老師帳號：新增（或把名單上的人設成老師）；remove = true 刪除這個老師帳號。
+-- 老師的密碼一律是管理員密碼（birthday 參數保留給舊版網頁，已不使用）
 create or replace function public.vote_admin_teacher(pw text, name text, birthday text default '', remove boolean default false)
 returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
 declare
   v_name text := vote.norm_name(name);
   v_key text := vote.name_key(name);
-  v_bd text := vote.norm_name(birthday);
   v_id bigint;
 begin
   if not vote.check_admin(pw) then return vote.err('unauthorized', '管理員密碼錯誤'); end if;
@@ -821,13 +825,14 @@ begin
     perform vote.bump();
     return vote.admin_overview();
   end if;
-  if not vote.valid_mmdd(v_bd) then return vote.err('bad_birthday', '生日要月日四碼，如 0403'); end if;
   insert into vote.account (name_key, name, role) values (v_key, v_name, 'teacher')
   on conflict (name_key) do update set name = excluded.name, role = 'teacher'
   returning id into v_id;
   -- 老師不上傳 MVP；如果原本是同學且交過，一起刪掉（投給它的票退回）
   delete from vote.entry e where e.account_id = v_id;
-  perform vote.set_password(v_id, v_bd);
+  -- 原本用生日登入的手機一律登出；生日密碼清掉（老師用管理員密碼）
+  update vote.account set salt = null, pw_hash = null, fails = 0, locked_until = null where id = v_id;
+  delete from vote.session s where s.account_id = v_id;
   perform vote.bump();
   return vote.admin_overview();
 end

@@ -125,7 +125,7 @@ function seed() {
     const at = t0 + i * 3600_000;
     entries.set(id, { title, summary, track, url, selfRec, reviewedAt: null, createdAt: at, updatedAt: at });
   });
-  const teacher = { id: nextId++, name: DEMO_TEACHER, pw: DEMO_PASSWORD, fails: 0, lockedUntil: 0, lastSeen: null, role: 'teacher' as const };
+  const teacher = { id: nextId++, name: DEMO_TEACHER, pw: null, fails: 0, lockedUntil: 0, lastSeen: null, role: 'teacher' as const };
   accounts.push(teacher);
   // 先投一些票（不合規則的自動略過）
   const plan: [number, number[]][] = [
@@ -243,15 +243,20 @@ const handlers: Record<string, (a: Args) => unknown> = {
   vote_login(a) {
     const acc = byKey(str(a.name));
     if (!acc) return err('not_in_roster', `名單上查無「${normalizeName(str(a.name)).slice(0, 40)}」，請確認姓名`);
-    if (acc.pw === null) return err('no_password', '尚未設定密碼，請洽助教');
+    if (acc.role !== 'teacher' && acc.pw === null) return err('no_password', '尚未設定密碼，請洽助教');
     if (acc.lockedUntil > now()) return err('locked', '錯太多次，1 分鐘後再試');
-    if (normalizeName(str(a.password)).toUpperCase() !== acc.pw.toUpperCase()) {
+    // 老師帳號的密碼一律是管理員密碼
+    const pwOk =
+      acc.role === 'teacher'
+        ? normalizeName(str(a.password)) === DEMO_ADMIN_PASSWORD
+        : normalizeName(str(a.password)).toUpperCase() === (acc.pw ?? '').toUpperCase();
+    if (!pwOk) {
       acc.fails++;
       if (acc.fails >= 5) {
         acc.fails = 0;
         acc.lockedUntil = now() + 60_000;
       }
-      return err('bad_password', '密碼錯誤（生日四碼，如 0403）');
+      return err('bad_password', acc.role === 'teacher' ? `密碼錯誤（老師帳號用管理員密碼：${DEMO_ADMIN_PASSWORD}）` : '密碼錯誤（生日四碼，如 0403）');
     }
     acc.fails = 0;
     acc.lastSeen = now();
@@ -380,7 +385,7 @@ const handlers: Record<string, (a: Args) => unknown> = {
       if (bd && birthdayCode(bd) !== bd) return void errors.push(`第 ${i + 1} 筆：「${name}」的生日「${bd}」看不懂（要月日四碼，如 0403）`);
       const acc = byKey(name);
       if (!acc) added.push(name);
-      else if (bd && acc.pw !== bd) changed.push(name);
+      else if (acc.role === 'student' && bd && acc.pw !== bd) changed.push(name);
     });
     // 老師帳號不在學生名單裡，不會被移除
     const removedAcc = accounts.filter((x) => x.role === 'student' && !seen.has(nameKey(x.name)));
@@ -407,7 +412,7 @@ const handlers: Record<string, (a: Args) => unknown> = {
           accounts.push(acc);
         }
         acc.name = name;
-        if (bd && acc.pw !== bd) {
+        if (acc.role === 'student' && bd && acc.pw !== bd) {
           acc.pw = bd;
           for (const [t, v] of sessions) if (v === acc.id) sessions.delete(t);
         }
@@ -443,8 +448,6 @@ const handlers: Record<string, (a: Args) => unknown> = {
       bump();
       return overview();
     }
-    const bd = normalizeName(str(a.birthday));
-    if (birthdayCode(bd) !== bd || !bd) return err('bad_birthday', '生日要月日四碼，如 0403');
     let acc = byKey(name);
     if (!acc) {
       acc = { id: nextId++, name, pw: null, fails: 0, lockedUntil: 0, lastSeen: null, role: 'teacher' };
@@ -453,7 +456,7 @@ const handlers: Record<string, (a: Args) => unknown> = {
     acc.name = name;
     acc.role = 'teacher';
     if (entries.delete(acc.id)) ballots = ballots.filter((b) => b.target !== acc!.id);
-    acc.pw = bd;
+    acc.pw = null;
     for (const [t, v] of sessions) if (v === acc.id) sessions.delete(t);
     bump();
     return overview();

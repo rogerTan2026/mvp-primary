@@ -260,7 +260,7 @@ describe('投票（分賽道）', () => {
 
 describe('清空上傳的 MVP', () => {
   it('作品、自薦、選票全部清掉；名單、密碼、老師帳號、設定保留，同學不用重新登入', async () => {
-    await ok('vote_admin_teacher', { pw: PW, name: '王老師', birthday: '0303' });
+    await ok('vote_admin_teacher', { pw: PW, name: '王老師' });
     await ok('vote_admin_settings', { pw: PW, self_rec_limit: 5 });
     for (const p of ['甲', '乙']) await ok('vote_submit', { summary: '測試', token: tk(p), url: `https://example.com/${p}`, track: 'job', self_rec: true });
     await setVoting(true);
@@ -284,12 +284,12 @@ describe('清空上傳的 MVP', () => {
 describe('老師帳號', () => {
   beforeEach(async () => {
     for (const p of ['甲', '乙']) await ok('vote_submit', { summary: '簡述', token: tk(p), url: `https://example.com/${p}`, track: 'job' });
-    await ok('vote_admin_teacher', { pw: PW, name: '王老師', birthday: '0303' });
+    await ok('vote_admin_teacher', { pw: PW, name: '王老師' });
   });
 
   it('老師用姓名＋生日登入；一票算 3 票，算進總分但公開資料看不出是老師投的', async () => {
     await setVoting(true);
-    const t = await ok<LoginResult>('vote_login', { name: '王老師', password: '0303' });
+    const t = await ok<LoginResult>('vote_login', { name: '王老師', password: PW });
     const s0 = await ok<PublicState>('vote_state', {});
     const id = (n: string) => s0.entries.find((e) => e.name === n)!.id;
     const me = await ok<MeState>('vote_cast', { token: t.token, target: id('甲'), add: true });
@@ -321,7 +321,7 @@ describe('老師帳號', () => {
 
   it('老師不能上傳 MVP；同學每條賽道 2 票的規則老師也一樣', async () => {
     await setVoting(true);
-    const t = (await ok<LoginResult>('vote_login', { name: '王老師', password: '0303' })).token;
+    const t = (await ok<LoginResult>('vote_login', { name: '王老師', password: PW })).token;
     expect((await call('vote_submit', { token: t, url: 'https://x.com', summary: '簡述', track: 'job' })).error).toBe('teacher');
     await ok('vote_submit', { summary: '簡述', token: tk('丙'), url: 'https://example.com/丙', track: 'job' });
     const s = await ok<PublicState>('vote_state', {});
@@ -329,16 +329,32 @@ describe('老師帳號', () => {
     expect((await call('vote_cast', { token: t, target: s.entries[2].id, add: true })).error).toBe('no_votes_left');
   });
 
-  it('重新匯入學生名單不會刪掉老師；可以刪除老師帳號；同學改成老師會刪掉他的 MVP', async () => {
+  it('老師用管理員密碼登入；重新匯入學生名單不會刪掉老師；可以刪除老師帳號；同學改成老師會刪掉他的 MVP', async () => {
     await ok('vote_admin_roster', { pw: PW, entries: PEOPLE.map((name) => ({ name, birthday: '0101' })), apply: true });
     let o = await ok<AdminOverview>('vote_admin_overview', { pw: PW });
     expect(o.people.filter((p) => p.role === 'teacher').map((p) => p.name)).toEqual(['王老師']);
-    expect((await call('vote_admin_teacher', { pw: PW, name: '李老師', birthday: '1399' })).error).toBe('bad_birthday');
-    o = await ok<AdminOverview>('vote_admin_teacher', { pw: PW, name: '甲', birthday: '0404' });
+    // 名單裡剛好有老師的名字：不會改老師的密碼、也不會變回同學
+    const r2 = await ok<{ passwordChanged: string[] }>('vote_admin_roster', {
+      pw: PW,
+      entries: [...PEOPLE.map((name) => ({ name, birthday: '0101' })), { name: '王老師', birthday: '0909' }],
+      apply: true,
+    });
+    expect(r2.passwordChanged).toEqual([]);
+    expect((await call('vote_login', { name: '王老師', password: '0909' })).error).toBe('bad_password');
+    expect((await ok<LoginResult>('vote_login', { name: '王老師', password: PW })).me.role).toBe('teacher');
+    // 老師密碼一律是管理員密碼：生日、點評密碼都不行
+    expect((await call('vote_login', { name: '王老師', password: '0303' })).error).toBe('bad_password');
+    expect((await call('vote_login', { name: '王老師', password: REVIEW_PW })).message).toContain('管理員密碼');
+    // 同學改成老師：原本的生日密碼失效、改用管理員密碼
+    const old = tk('甲');
+    o = await ok<AdminOverview>('vote_admin_teacher', { pw: PW, name: '甲' });
+    expect((await call('vote_me', { token: old })).error).toBe('bad_session');
+    expect((await call('vote_login', { name: '甲', password: '0101' })).error).toBe('bad_password');
+    expect((await ok<LoginResult>('vote_login', { name: '甲', password: PW })).me.role).toBe('teacher');
     expect(o.people.find((p) => p.name === '甲')).toMatchObject({ role: 'teacher', entry: null });
     o = await ok<AdminOverview>('vote_admin_teacher', { pw: PW, name: '王老師', remove: true });
     expect(o.people.find((p) => p.name === '王老師')).toBeUndefined();
-    expect((await call('vote_login', { name: '王老師', password: '0303' })).error).toBe('not_in_roster');
+    expect((await call('vote_login', { name: '王老師', password: PW })).error).toBe('not_in_roster');
   });
 });
 
