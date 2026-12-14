@@ -45,6 +45,7 @@ import {
   useToast,
 } from "../ui/common.tsx";
 import { Countdown } from "../ui/countdown.tsx";
+import { gameTips, useGame } from "../ui/game.tsx";
 import { Helper } from "../ui/helper.tsx";
 import { Stamp } from "../ui/stamp.tsx";
 import { Tally } from "../ui/tally.tsx";
@@ -258,7 +259,8 @@ function Login({
                 placeholder="手機號碼後四碼"
               />
               <p class="login-hint">
-                同學的密碼是手機號碼後四碼（0912-345-678 → 5678）；老師用管理員密碼
+                同學的密碼是手機號碼後四碼（0912-345-678 →
+                5678）；老師用管理員密碼
               </p>
               {error && (
                 <p class="form-error" role="alert">
@@ -329,6 +331,8 @@ function Booth({
   const live = useLive({ token, intervalMs: 2000 });
   const { pub, me } = live;
   const toast = useToast();
+  // 酷帥踩地雷彩蛋（投票開始後小幫手才出現）
+  const game = useGame();
   const [pending, setPending] = useState<number | null>(null);
   const [listTab, setListTab] = useState<ListTab | null>(null);
   // 打開過哪些 MVP（存在這台裝置）：打開過才能投
@@ -520,66 +524,42 @@ function Booth({
           </section>
         )}
       </main>
-      <Helper
-        key={uploadStage ? "upload" : "vote"}
-        tips={studentTips(pub, uploadStage, teacher)}
-      />
+      {/* 小幫手是 12/21 的彩蛋：投票開始後才出現（上傳期間沒有），帶酷帥踩地雷 */}
+      {!uploadStage && (
+        <Helper
+          tips={[...studentTips(pub, teacher), ...gameTips(game.start)]}
+          say={game.say}
+          away={game.away}
+        />
+      )}
+      {game.window}
       {toast.node}
     </div>
   );
 }
 
-/** 小幫手在學生頁說的話：上傳階段教上傳、投票階段教投票 */
-function studentTips(pub: PublicState, uploadStage: boolean, teacher = false) {
-  const sc = pub.schedule;
-  if (teacher)
-    return [
-      <>老師好！老師帳號不用上傳 MVP，只要投票。</>,
-      <>
-        每條賽道各 <strong>{pub.votesPerTrack} 票</strong>
-        ，要先按「<strong>打開 MVP</strong>」看過作品才能投。
-        {uploadStage && votingStartText(sc)
-          ? `${votingStartText(sc)} 開始投票。`
-          : ""}
-      </>,
-    ];
-  if (uploadStage)
-    return [
-      <>
-        嗨，我是小幫手！上傳 MVP 只要四步：貼上<strong>完整網址</strong>
-        （https://…）、選<strong>賽道</strong>、寫一段 {SUMMARY_MAX} 字內的
-        <strong>簡述</strong>、按「上傳」。
-      </>,
-      <>
-        五條賽道各自比，每條賽道前 {FINALISTS_PER_TRACK} 名進 1/4
-        決賽。人數太少的賽道會併入相近的賽道。
-      </>,
-      <>
-        想在 12/21 上課讓老師點評，就勾「<strong>我要自薦</strong>」。限{" "}
-        {pub.selfRecLimit} 位、先勾先得，只有老師看得到。
-      </>,
-      <>
-        {sc.uploadMode === "auto" && sc.uploadUntil
-          ? `${fmtWhen(sc.uploadUntil)} 前`
-          : "截止前"}
-        都可以按「修改」換網址或簡述。
-        {votingStartText(sc)
-          ? `${votingStartText(sc)} 開始投票，到時候就能看到大家的作品。`
-          : ""}
-      </>,
-    ];
-  if (pub.votingOpen)
-    return [
+/** 小幫手在學生頁說的話（投票開始後才出現）：投票規則，後面接踩地雷彩蛋 */
+function studentTips(pub: PublicState, teacher = false) {
+  if (!pub.votingOpen) return [<>投票已經截止，看看左邊的開票結果吧！</>];
+  return [
+    teacher ? (
+      <>老師好！老師帳號不用上傳 MVP，只要投票。</>
+    ) : (
       <>
         每條賽道各 <strong>{pub.votesPerTrack} 票</strong>
         ，投給不同的人，不能投自己。每條賽道前 {FINALISTS_PER_TRACK} 名進決賽。
-      </>,
-      <>
-        要先按「<strong>打開 MVP</strong>
-        」看過作品，才能投那一份；截止前可以收回改投。
-      </>,
-    ];
-  return [<>投票已經截止，看看左邊的開票結果吧！</>];
+      </>
+    ),
+    <>
+      {teacher && (
+        <>
+          每條賽道各 <strong>{pub.votesPerTrack} 票</strong>，
+        </>
+      )}
+      要先按「<strong>打開 MVP</strong>
+      」看過作品，才能投那一份；截止前可以收回改投。
+    </>,
+  ];
 }
 
 function PhaseBadge({ pub }: { pub: PublicState }) {

@@ -1,13 +1,13 @@
 // 老師的自薦點評頁（12/21 課堂用）：列出所有自薦的 MVP，一位一位投影出來點評，標記「已點評」。
 // 和投票分開：這裡不顯示票數；要用自薦點評密碼（或管理員密碼）登入。點評密碼不能進管理員頁。
-import { useEffect, useRef, useState } from "preact/hooks";
-import gameUrl from "../games/kuai-shuai-minesweeper.html?url";
+import { useEffect, useState } from "preact/hooks";
 import { isTrack, trackName } from "../../shared/tracks.ts";
 import { fmtShort } from "../../shared/format.ts";
 import type { SelfRecEntry } from "../../shared/types.ts";
 import { shortUrl } from "../../shared/url.ts";
 import { ApiError, rpc } from "../api.ts";
 import { COURSE, QrCode, WinBar, pad2, useToast } from "../ui/common.tsx";
+import { gameTips, useGame } from "../ui/game.tsx";
 import { Helper } from "../ui/helper.tsx";
 import { Stamp } from "../ui/stamp.tsx";
 import { AdminLogin, sessionGet, sessionSet } from "./Admin.tsx";
@@ -52,9 +52,7 @@ function ReviewBoard({ pw, onLogout }: { pw: string; onLogout: () => void }) {
   const [hideDone, setHideDone] = useState(false);
   const [showing, setShowing] = useState<number | null>(null);
   // 小幫手的踩地雷：遊戲視窗開著嗎、要小幫手說的話、叫小幫手讓開
-  const [game, setGame] = useState(false);
-  const [say, setSay] = useState<{ id: number; text: string } | null>(null);
-  const [away, setAway] = useState(0);
+  const game = useGame();
   const toast = useToast();
 
   async function load() {
@@ -263,35 +261,13 @@ function ReviewBoard({ pw, onLogout }: { pw: string; onLogout: () => void }) {
       )}
       {/* 小幫手：只在清單出現，投影同學作品時不出現 */}
       {!current && (
-        <Helper
-          tips={reviewTips(() => {
-            // 開遊戲：小幫手先飄回邊邊讓開，過關再出來說八卦
-            setGame(true);
-            setAway((n) => n + 1);
-          })}
-          say={say}
-          away={away}
-        />
+        <Helper tips={reviewTips(game.start)} say={game.say} away={game.away} />
       )}
-      {game && (
-        <GameWindow
-          onClose={() => setGame(false)}
-          onWin={() => {
-            // 等遊戲的過關畫面出來（1.2 秒）再說
-            window.setTimeout(
-              () => setSay((p) => ({ id: (p?.id ?? 0) + 1, text: GOSSIP })),
-              1400,
-            );
-          }}
-        />
-      )}
+      {game.window}
       {toast.node}
     </div>
   );
 }
-
-/** 酷帥踩地雷過關後，小幫手說的八卦 */
-const GOSSIP = "老師工作上應該也有踩過雷，酷吧？";
 
 function reviewTips(onStart: () => void) {
   return [
@@ -299,94 +275,8 @@ function reviewTips(onStart: () => void) {
     <>
       按「<strong>開始點評</strong>」一次投影一位。
     </>,
-    <>By the way跟你們講個八卦，不要傳出去喔。</>,
-    <>踩地雷過了就告訴你。</>,
-    <>
-      酷 1 分、帥 2 分，數字是周圍 8
-      格的總分。按右鍵標記：按一下是酷、再按一下是帥。翻完所有安全格就過關。
-    </>,
-    <span class="helper-play">
-      <button type="button" class="btn btn-solid" onClick={onStart}>
-        開始遊戲
-      </button>
-    </span>,
+    ...gameTips(onStart),
   ];
-}
-
-/**
- * 酷帥踩地雷：Windows 2000 小視窗裡放 iframe（遊戲過關時對 window.parent 送 postMessage）。
- * 按 ✕、Esc 或點視窗外面關掉。
- */
-function GameWindow({
-  onClose,
-  onWin,
-}: {
-  onClose: () => void;
-  onWin: (seconds: number) => void;
-}) {
-  const frame = useRef<HTMLIFrameElement>(null);
-  const won = useRef(false);
-  useEffect(() => {
-    const onMsg = (e: MessageEvent) => {
-      if (e.source !== frame.current?.contentWindow) return;
-      const d = e.data as { type?: string; seconds?: number } | null;
-      if (d?.type !== "kuai-shuai-win" || won.current) return;
-      won.current = true;
-      onWin(Number(d.seconds) || 0);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("message", onMsg);
-    window.addEventListener("keydown", onKey);
-    return () => {
-      window.removeEventListener("message", onMsg);
-      window.removeEventListener("keydown", onKey);
-    };
-  }, [onClose, onWin]);
-  return (
-    <div
-      class="game-backdrop"
-      onClick={(e) => e.target === e.currentTarget && onClose()}
-    >
-      <div class="game-win" role="dialog" aria-label="酷帥踩地雷">
-        <div class="win-bar win-bar-purple">
-          <span class="win-title">酷帥踩地雷</span>
-          <span class="win-btns">
-            <button
-              type="button"
-              class="win-btn game-x"
-              aria-label="關閉遊戲"
-              onClick={onClose}
-            />
-          </span>
-        </div>
-        <iframe
-          ref={frame}
-          class="game-frame"
-          src={gameUrl}
-          title="酷帥踩地雷"
-          onLoad={() => {
-            const f = frame.current;
-            if (!f) return;
-            // 同一個網站，可以量遊戲實際大小，讓視窗剛好包住棋盤
-            try {
-              const d = f.contentDocument?.querySelector(
-                ".ms",
-              ) as HTMLElement | null;
-              if (d) {
-                f.style.width = `${d.offsetWidth + 32}px`;
-                f.style.height = `${d.offsetHeight + 32}px`;
-              }
-            } catch {
-              // 量不到就用預設大小
-            }
-            f.focus();
-          }}
-        />
-      </div>
-    </div>
-  );
 }
 
 function Showing(p: {
