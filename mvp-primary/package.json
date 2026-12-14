@@ -1,0 +1,31 @@
+{
+  "name": "mvp-primary",
+  "private": true,
+  "version": "1.0.0",
+  "description": "數位創意創業思維 MVP 初選：上傳 MVP、自薦、每人 3 票即時開票（Supabase + GitHub Pages；本機版備援）。",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "dev": "node scripts/dev.ts",
+    "build": "vite build",
+    "build:local": "vite build --mode standalone",
+    "build:demo": "vite build --mode demo",
+    "start": "node server/main.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "0.5.16",
+    "preact": "10.29.8",
+    "uqr": "^0.1.3"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.5",
+    "playwright-core": "1.63.0",
+    "typescript": "5.9.3",
+    "vite": "7.3.7",
+    "vitest": "3.2.7"
+  }
+}

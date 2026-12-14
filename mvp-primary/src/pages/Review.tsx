@@ -1,0 +1,282 @@
+// 老師的自薦點評頁（12/21 課堂用）：列出所有自薦的 MVP，一位一位投影出來點評，標記「已點評」。
+// 和投票分開：這裡不顯示票數；要用自薦點評密碼（或管理員密碼）登入。點評密碼不能進管理員頁。
+import { useEffect, useState } from "preact/hooks";
+import { isTrack, trackName } from "../../shared/tracks.ts";
+import type { SelfRecEntry } from "../../shared/types.ts";
+import { shortUrl } from "../../shared/url.ts";
+import { ApiError, rpc } from "../api.ts";
+import { COURSE, WinBar, pad2, useToast } from "../ui/common.tsx";
+import { gameTips, useGame } from "../ui/game.tsx";
+import { Helper } from "../ui/helper.tsx";
+import { MvpSearchButton } from "../ui/search.tsx";
+import { Showing } from "../ui/showing.tsx";
+import { Stamp } from "../ui/stamp.tsx";
+import { AdminLogin, sessionGet, sessionSet } from "./Admin.tsx";
+
+/** 點評頁的登入另外存（和管理員頁分開） */
+const REVIEW_PW_KEY = "mvp-primary-review";
+
+export function Review() {
+  const [pw, setPw] = useState<string | null>(() => sessionGet(REVIEW_PW_KEY));
+  if (!pw) {
+    return (
+      <AdminLogin
+        title="自薦點評・老師"
+        check="vote_review_check"
+        label="自薦點評密碼"
+        bar="SELF PICK"
+        onLogin={(p) => {
+          sessionSet(REVIEW_PW_KEY, p);
+          setPw(p);
+        }}
+      />
+    );
+  }
+  return (
+    <ReviewBoard
+      pw={pw}
+      onLogout={() => {
+        sessionSet(REVIEW_PW_KEY, null);
+        setPw(null);
+      }}
+    />
+  );
+}
+
+/** 首頁：正式版在上一層；示範版回到 # */
+const HOME_HREF = import.meta.env.VITE_DEMO ? "#" : "../";
+
+function ReviewBoard({ pw, onLogout }: { pw: string; onLogout: () => void }) {
+  const [list, setList] = useState<SelfRecEntry[] | null>(null);
+  // 管理員關掉了自薦點評頁
+  const [closed, setClosed] = useState(false);
+  const [hideDone, setHideDone] = useState(false);
+  const [showing, setShowing] = useState<number | null>(null);
+  // 小幫手的踩地雷：遊戲視窗開著嗎、要小幫手說的話、叫小幫手讓開
+  const game = useGame();
+  const toast = useToast();
+
+  async function load() {
+    try {
+      setList(await rpc<SelfRecEntry[]>("vote_admin_selfrec", { pw }));
+      setClosed(false);
+    } catch (err) {
+      if (err instanceof ApiError && err.code === "unauthorized") onLogout();
+      else if (err instanceof ApiError && err.code === "review_closed")
+        setClosed(true);
+    }
+  }
+  useEffect(() => {
+    void load();
+    const id = setInterval(() => {
+      if (document.visibilityState === "visible") void load();
+    }, 5000);
+    return () => clearInterval(id);
+  }, []);
+
+  // 依上傳先後（資料庫已排好）
+  const ordered = list ?? [];
+
+  async function mark(id: number, reviewed: boolean) {
+    try {
+      setList(
+        await rpc<SelfRecEntry[]>("vote_admin_review", { pw, id, reviewed }),
+      );
+    } catch (err) {
+      if (err instanceof ApiError && err.code === "review_closed")
+        setClosed(true);
+      else toast.show(err instanceof Error ? err.message : "儲存失敗", "error");
+    }
+  }
+
+  /** 打開 MVP 就算點評過了（自動標記；要取消可以按「取消已點評」） */
+  function opened(e: SelfRecEntry) {
+    if (!e.reviewed) void mark(e.id, true);
+  }
+
+  if (closed)
+    return (
+      <div class="review">
+        <div class="card review-closed">
+          <WinBar title="SELF PICK" tone="yellow" />
+          <h1 class="card-title">自薦點評已關閉</h1>
+          <p>
+            12/21
+            的自薦點評已經結束。要再打開，請到管理員頁把「自薦點評頁」改成開放。
+          </p>
+          <a class="btn btn-block" href={HOME_HREF}>
+            <span aria-hidden="true">◂</span> 回首頁
+          </a>
+        </div>
+      </div>
+    );
+
+  if (!list)
+    return (
+      <div class="review">
+        <div class="loading">載入中…</div>
+      </div>
+    );
+
+  const done = list.filter((e) => e.reviewed).length;
+  const current =
+    showing !== null ? ordered.find((e) => e.id === showing) : undefined;
+
+  return (
+    <div class="review">
+      <header class="review-head">
+        <div>
+          <p class="eyebrow">
+            <span class="eyebrow-rule" aria-hidden="true" />
+            {COURSE} · 12/21 課堂
+          </p>
+          <h1 class="review-title">
+            <span class="display">Self Pick</span>
+            <span class="review-title-zh">自薦點評</span>
+          </h1>
+        </div>
+        <div class="review-count">
+          <span>
+            <strong>{list.length}</strong> 份自薦
+          </span>
+          <span>
+            已點評 <strong>{done}</strong>
+          </span>
+          <span>
+            未點評 <strong>{list.length - done}</strong>
+          </span>
+        </div>
+      </header>
+
+      {current ? (
+        <Showing
+          e={current}
+          index={ordered.indexOf(current)}
+          total={ordered.length}
+          onPrev={() =>
+            setShowing(ordered[Math.max(0, ordered.indexOf(current) - 1)].id)
+          }
+          onNext={() =>
+            setShowing(
+              ordered[
+                Math.min(ordered.length - 1, ordered.indexOf(current) + 1)
+              ].id,
+            )
+          }
+          onMark={(v) => void mark(current.id, v)}
+          onOpen={() => opened(current)}
+          onClose={() => setShowing(null)}
+        />
+      ) : (
+        <>
+          <div class="review-tools">
+            <label class="review-hide">
+              <input
+                type="checkbox"
+                checked={hideDone}
+                onChange={(e) =>
+                  setHideDone((e.target as HTMLInputElement).checked)
+                }
+              />
+              隱藏已點評
+            </label>
+            <span class="review-spacer" />
+            <MvpSearchButton />
+            {ordered.length > 0 && (
+              <button
+                class="btn btn-solid"
+                onClick={() =>
+                  setShowing(
+                    (ordered.find((x) => !x.reviewed) ?? ordered[0]).id,
+                  )
+                }
+              >
+                開始點評 ▶
+              </button>
+            )}
+            <button class="link-btn link-btn-light" onClick={onLogout}>
+              登出
+            </button>
+          </div>
+          {list.length === 0 ? (
+            <p class="empty review-empty">
+              還沒有同學自薦。同學在上傳 MVP 時勾選「自薦」就會出現在這裡。
+            </p>
+          ) : (
+            <ol class="review-grid">
+              {ordered
+                .filter((e) => !(hideDone && e.reviewed))
+                .map((e) => (
+                  <li
+                    key={e.id}
+                    class={`review-card${e.reviewed ? " review-card-done" : ""}`}
+                  >
+                    <div class="review-card-top">
+                      <span class="review-num">
+                        {pad2(ordered.indexOf(e) + 1)}
+                      </span>
+                      {e.reviewed && (
+                        <span class="review-done">
+                          <Stamp size={18} /> 已點評
+                        </span>
+                      )}
+                    </div>
+                    <div class="review-name">
+                      {e.name}
+                      {isTrack(e.track) && (
+                        <span class="track-tag">{trackName(e.track)}</span>
+                      )}
+                    </div>
+                    <div class="review-ptitle">
+                      {e.title || "（沒有填作品名稱）"}
+                    </div>
+                    {e.summary && <p class="review-summary">{e.summary}</p>}
+                    <a
+                      class="review-url"
+                      href={e.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => opened(e)}
+                      onAuxClick={() => opened(e)}
+                    >
+                      {shortUrl(e.url)} ↗
+                    </a>
+                    <div class="review-card-actions">
+                      <button
+                        class="btn btn-sm btn-solid"
+                        onClick={() => setShowing(e.id)}
+                      >
+                        上台
+                      </button>
+                      <button
+                        class="btn btn-sm"
+                        onClick={() => void mark(e.id, !e.reviewed)}
+                      >
+                        {e.reviewed ? "取消已點評" : "標記已點評"}
+                      </button>
+                    </div>
+                  </li>
+                ))}
+            </ol>
+          )}
+        </>
+      )}
+      {/* 小幫手：只在清單出現，投影同學作品時不出現 */}
+      {!current && (
+        <Helper tips={reviewTips(game.start)} say={game.say} away={game.away} />
+      )}
+      {game.window}
+      {toast.node}
+    </div>
+  );
+}
+
+function reviewTips(onStart: () => void) {
+  return [
+    <>這裡列出所有自薦的 MVP，依上傳先後排列。</>,
+    <>
+      按「<strong>開始點評</strong>」一次投影一位。
+    </>,
+    ...gameTips(onStart),
+  ];
+}

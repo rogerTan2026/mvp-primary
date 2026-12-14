@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>酷帥踩地雷</title>
+<style>
+@font-face{font-family:D7;src:url(https://cdn.jsdelivr.net/npm/dseg@0.46.0/fonts/DSEG7-Classic/DSEG7Classic-Bold.woff2) format("woff2")}
+body{margin:0;display:flex;justify-content:center;padding:16px;background:transparent}
+.ms{background:#c0c0c0;display:inline-block;padding:7px;border:3px solid;border-color:#fff #808080 #808080 #fff;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.sk{border:3px solid;border-color:#808080 #fff #fff #808080}
+.lcd{background:#000;color:#f00;font-family:D7,"Courier New",monospace;font-size:24px;line-height:36px;padding:0 3px;border:1px solid;border-color:#808080 #fff #fff #808080;position:relative}
+.lcd b{position:absolute;right:3px;top:0;color:#3a0000;font-weight:inherit;z-index:0}
+.lcd span{position:relative;z-index:1}
+.c{width:28px;height:28px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;font:900 17px Tahoma,Verdana,"Microsoft JhengHei",sans-serif;cursor:default}
+.h{border:3px solid;border-color:#fff #808080 #808080 #fff;background:#c0c0c0}
+.o{border:solid #808080;border-width:1px 0 0 1px;background:#c0c0c0}
+.fb{width:44px;height:44px;box-sizing:border-box;border:3px solid;border-color:#fff #808080 #808080 #fff;background:#c0c0c0;display:flex;align-items:center;justify-content:center;cursor:pointer;outline:1px solid #808080}
+.fb:active{border-color:#808080 #c0c0c0 #c0c0c0 #808080;border-width:2px}
+.pop{position:absolute;pointer-events:none;font:900 20px "Microsoft JhengHei",sans-serif;color:#c00000;animation:up .9s ease-out forwards;z-index:3}
+@keyframes up{to{transform:translateY(-36px);opacity:0}}
+</style></head><body>
+<div class="ms">
+<div class="sk" style="display:flex;align-items:center;justify-content:space-between;padding:4px 6px;margin-bottom:7px">
+<div class="lcd"><b>888</b><span id="ct">010</span></div>
+<div class="fb" id="face" title="重新開始"><svg id="fs" width="34" height="34" viewBox="60 60 904 904"></svg></div>
+<div class="lcd"><b>888</b><span id="tm">000</span></div>
+</div>
+<div class="sk" style="position:relative" id="bw"><div id="bd" style="display:grid"></div><canvas id="cv" style="position:absolute;left:0;top:0;pointer-events:none"></canvas>
+<div id="ov" style="position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);text-align:center;pointer-events:none;z-index:4"></div></div>
+</div>
+<script>
+const GL='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEgAAAAbBAMAAAAt2dQtAAAAMFBMVEVNLxpfIgxhWAlQMxpQNBc9OxFkRSJlRCj//wCnpwBfX1+ZZRh/AH+qVVX/AAAAAAAn5bLfAAAAEHRSTlPzFQmiXQWt3QEEAgUCAwEAeHVNIwAAAhtJREFUeNpdk7FuE0EQhr/znWxAmFxsR0I05xiqCLEbZBAFkk2MlPIkhNIh01JCQ88L0NCHAkreIcIdisRJCAqq5AFA3vMZJVGSn+JuT4Hp9tPM7Mw/M0iSU89C+EhGlSVuAgxNLklCktMEADad9yksAGGSeCdzk8rS0sc5W4HIZ1o6CDs66lnCMr3pw6bRYAIPEknITWOiRJKcZbQmyXVgS5LULcOQCjBLI3WSgkj5YKAFgZ5IbqAxqZFYfWppLMtSppYJMLSkiSRpraCRS2W906rguKo3XPo2bVg51WhZQPh4Ao1ar5hEwkKUe3YdjDRmVKVWviCdKvra+9Vqe522D2efd04zDuaenDPPYOkY1dMwcSgpZtcD5VyWGqcheH0hZsE85nkNmhxDgzP+s/jiowXQCP5x6BNCdiH1MS1otAPY88gSwJ+Qed+TE+73iWixX3iUBWenEGD9lwvBGDS1Qa2T45LkHKPEy7sgvdFBZnxR8XQqJdRhro+RIrL1s404A+DKKgcZjA9n2im/+xlHr3rrKC8IKjUHtpxQ36+oHCvafh0IG3z7fQ0gD69unmew0EqzkvPkffPZhxcRzIL2nR8bB3Tb7zjPgLaN5+09iB7OvjRfHt/+jiRjIyNJBffqBu5W65v6a1FB1NFRj9BUrU9jhkZvJgRu/9NHgyQlXQCGST17jcuLelvfnXLdsrAlV29Ioi4w3C3JX/gbw6+QQ+nNAAAAAElFTkSuQmCC';
+const L={n:9,k:7,s:3,lim:[40,80]},N=L.n,CS=28;let G,st,over,first,t0,tid,cascading=false,lp=null,lpFired=false,cur='';
+const col=['','#0000ff','#008000','#ff0000','#000080','#800000','#008080','#000','#808080'];
+const $=i=>document.getElementById(i),bd=$('bd'),cv=$('cv'),ctx=cv.getContext('2d');
+const pad=n=>n<0?'-'+String(-n).padStart(2,'0'):String(n).padStart(3,'0');
+const EYES='<rect x="330" y="447" width="76" height="76"/><rect x="617" y="447" width="76" height="76"/>';
+const SMILE='<path d="M335 665 Q512 830 689 665" stroke="#000" stroke-width="40" fill="none"/>';
+const FACES={smile:EYES+SMILE,
+o:EYES+'<circle cx="512" cy="715" r="52" fill="none" stroke="#000" stroke-width="34"/>',
+cool:'<circle cx="303" cy="480" r="122" fill="#111"/><circle cx="722" cy="480" r="122" fill="#111"/><path d="M235 430 L285 410" stroke="#666" stroke-width="18"/><path d="M655 430 L705 410" stroke="#666" stroke-width="18"/>'+SMILE,
+dead:'<path d="M335 452 l66 66 m0 -66 l-66 66 M622 452 l66 66 m0 -66 l-66 66" stroke="#000" stroke-width="28"/><path d="M345 715 Q512 545 679 715" stroke="#000" stroke-width="40" fill="none"/>'};
+function face(k){if(cur===k)return;cur=k;$('fs').innerHTML='<circle cx="512" cy="512" r="400" fill="#ffff00" stroke="#000" stroke-width="40"/>'+FACES[k]+`<image href="${GL}" x="100" y="321" width="838" height="316" preserveAspectRatio="none"/>`}
+function nb(i){const r=Math.floor(i/N),c=i%N,o=[];for(let a=-1;a<2;a++)for(let b=-1;b<2;b++){if(!a&&!b)continue;const R=r+a,C=c+b;if(R>=0&&R<N&&C>=0&&C<N)o.push(R*N+C)}return o}
+function init(){G=Array(N*N).fill(0);st=Array(N*N).fill(-1);over=false;first=true;clearInterval(tid);$('tm').textContent='000';$('ov').innerHTML='';face('smile');
+cascading=false;cv.width=N*CS;cv.height=N*CS;ctx.clearRect(0,0,cv.width,cv.height);
+bd.style.gridTemplateColumns=`repeat(${N},${CS}px)`;bd.innerHTML='';
+for(let i=0;i<N*N;i++){const d=document.createElement('div');d.className='c h';
+d.onmousedown=e=>{if(!over&&e.button===0&&st[i]!==10&&st[i]!==20)face('o')};d.onmouseup=d.onmouseleave=()=>{if(!over)face('smile')};
+d.onclick=e=>{if(lpFired){lpFired=false;return}if(e.shiftKey){cyc(i);return}act(i)};
+d.oncontextmenu=e=>{e.preventDefault();if(!lpFired)cyc(i)};
+d.ontouchstart=()=>{lpFired=false;lp=setTimeout(()=>{lpFired=true;cyc(i);if(navigator.vibrate)navigator.vibrate(20)},380)};
+d.ontouchend=d.ontouchmove=()=>clearTimeout(lp);bd.appendChild(d)}cnt()}
+function place(s){const ban=new Set([s,...nb(s)]);const free=[...Array(N*N).keys()].filter(i=>!ban.has(i));for(let i=free.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[free[i],free[j]]=[free[j],free[i]]}free.slice(0,L.k).forEach(i=>G[i]=1);free.slice(L.k,L.k+L.s).forEach(i=>G[i]=2)}
+const sum=i=>nb(i).reduce((a,j)=>a+G[j],0);
+function cnt(){$('ct').textContent=pad(L.k+L.s-st.filter(v=>v===10||v===20).length)}
+function pop(i,t){const el=document.createElement('div');el.className='pop';el.textContent=t;el.style.left=(i%N*CS)+'px';el.style.top=(Math.floor(i/N)*CS-8)+'px';$('bw').appendChild(el);setTimeout(()=>el.remove(),900)}
+function draw(i){const d=bd.children[i],v=st[i];d.style.color='';d.style.background='';d.style.fontSize='';
+if(v===-1){d.className='c h';d.textContent=''}
+else if(v===10||v===20){d.className='c h';d.textContent=v===10?'酷':'帥';d.style.color=v===10?'#0000ff':'#ff0000';d.style.fontSize='14px'}
+else{d.className='c o';if(G[i]){d.textContent=G[i]===1?'酷':'帥';d.style.fontSize='14px';d.style.color='#000';if(v===99)d.style.background='#ff0000'}else{const s=sum(i);d.textContent=s||'';d.style.color=col[((s-1)%8)+1]||''}}}
+function reveal(i){const q=[i];let n=0;while(q.length){const j=q.pop();if(st[j]!==-1)continue;st[j]=0;n++;draw(j);if(!G[j]&&sum(j)===0)nb(j).forEach(k=>{if(st[k]===-1)q.push(k)})}return n}
+function act(i){if(over)return;if(st[i]===0&&!G[i]){chord(i);return}if(st[i]!==-1)return;
+if(first){first=false;place(i);t0=Date.now();tid=setInterval(()=>$('tm').textContent=pad(Math.min(999,Math.floor((Date.now()-t0)/1000))),250)}
+if(G[i]){lose(i);return}const n=reveal(i);if(n>=10)pop(i,'酷');check()}
+function cyc(i){if(over||st[i]===0)return;st[i]=st[i]===-1?10:st[i]===10?20:-1;draw(i);cnt()}
+function chord(i){const s=sum(i);let m=0;nb(i).forEach(j=>{if(st[j]===10)m+=1;if(st[j]===20)m+=2});if(m!==s)return;let hit=-1,op=0;nb(i).forEach(j=>{if(st[j]===-1){if(G[j])hit=j;else op+=reveal(j)}});if(hit>=0){lose(hit);return}if(op)pop(i,'酷');check()}
+function banner(t,sub){$('ov').innerHTML=`<div style="display:inline-block;background:#c0c0c0;border:3px solid;border-color:#fff #808080 #808080 #fff;padding:6px 14px;font:900 22px 'Microsoft JhengHei',sans-serif;color:#000">${t}<div style="font:12px Tahoma,'Microsoft JhengHei',sans-serif;margin-top:2px">${sub}</div></div>`}
+function lose(i){over=true;clearInterval(tid);face('dead');for(let j=0;j<N*N;j++){if(G[j]&&st[j]===-1){st[j]=j===i?99:0;draw(j)}else if((st[j]===10||st[j]===20)&&st[j]/10!==G[j]){const d=bd.children[j];d.className='c o';d.textContent='✕';d.style.color='#ff0000';d.style.fontSize='16px'}}}
+function check(){for(let j=0;j<N*N;j++)if(!G[j]&&st[j]!==0)return;over=true;clearInterval(tid);face('cool');const sec=Math.floor((Date.now()-t0)/1000);
+for(let j=0;j<N*N;j++)if(G[j]){st[j]=G[j]*10;draw(j)}cnt();
+let key='ksc_best_'+N,best=null;try{best=+localStorage.getItem(key)||null}catch(e){}
+const rec=best&&sec<best;const w=rec?'酷斃了，帥':sec<L.lim[0]?'酷，帥':sec<L.lim[1]?'帥':'酷';
+try{if(!best||rec)localStorage.setItem(key,sec)}catch(e){}
+try{window.parent.postMessage({type:'kuai-shuai-win',seconds:sec,verdict:w},'*')}catch(e){}
+cascade();setTimeout(()=>banner(w,`${sec} 秒`+(rec?'・新紀錄':'')),1200)}
+function cascade(){cascading=true;let cards=[],k=0;const W=cv.width,H=cv.height;
+function spawn(){if(!cascading||k++>30)return;cards.push({x:Math.random()*(W-24),y:-30,vx:(Math.random()<.5?-1:1)*(1.5+Math.random()*2.5),vy:0,t:Math.random()<.6?'酷':'帥'});setTimeout(spawn,220)}spawn();
+function f(){if(!cascading)return;cards.forEach(c=>{c.vy+=.5;c.x+=c.vx;c.y+=c.vy;if(c.y>H-32){c.y=H-32;c.vy*=-.75}
+ctx.fillStyle='#fff';ctx.strokeStyle='#000';ctx.fillRect(c.x,c.y,22,30);ctx.strokeRect(c.x+.5,c.y+.5,21,29);ctx.fillStyle=c.t==='酷'?'#0000ff':'#ff0000';ctx.font='900 15px "Microsoft JhengHei",sans-serif';ctx.fillText(c.t,c.x+3.5,c.y+21)});
+cards=cards.filter(c=>c.x>-30&&c.x<W+10);requestAnimationFrame(f)}f()}
+$('face').onclick=init;init();
+</script></body></html>
