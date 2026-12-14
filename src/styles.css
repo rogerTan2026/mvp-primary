@@ -1978,7 +1978,9 @@ table.people {
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
-  margin-top: 10px;
+  /* 卡片一樣高，按鈕固定在底部，同一排的按鈕才會對齊 */
+  margin-top: auto;
+  padding-top: 10px;
 }
 
 .showing {
