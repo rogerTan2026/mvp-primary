@@ -109,7 +109,7 @@ function Stats({ pub }: { pub: PublicState }) {
         <dt>已投票</dt>
         <dd>
           <Num value={s.voters} />
-          <small>/{s.roster} 人</small>
+          <small>人</small>
         </dd>
       </div>
       <div>

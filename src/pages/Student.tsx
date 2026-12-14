@@ -944,9 +944,11 @@ function BallotCard({
   let status: string;
   if (pub.votingOpen) {
     status =
-      me.votes.length >= total
-        ? "票都投完了，截止前可以收回改投"
-        : `已投 ${me.votes.length} / ${total} 票`;
+      total === 0
+        ? "還沒有作品可以投"
+        : me.votes.length >= total
+          ? "票都投完了，截止前可以收回改投"
+          : `已投 ${me.votes.length} / ${total} 票`;
   } else if (sc.votingPhase === "before")
     status = `${votingWindowText(sc)} 投票`;
   else status = "投票已截止";
@@ -966,6 +968,9 @@ function BallotCard({
         <h2 class="card-title">我的選票</h2>
         <span class="ballot-status">{status}</span>
       </div>
+      {tracks.length === 0 && (
+        <p class="muted">同學上傳 MVP 後，這裡會列出每條賽道的選票。</p>
+      )}
       <ul class="ballot-tracks">
         {tracks.map((t) => {
           const mine = me.votes.filter((id) => byId.get(id)?.track === t.id);
@@ -1070,7 +1075,7 @@ function LiveCount({ pub, me }: { pub: PublicState; me: MeState }) {
           <div>
             <dt>已投票</dt>
             <dd>
-              <strong>{pub.stats.voters}</strong> / {pub.stats.roster} 人
+              <strong>{pub.stats.voters}</strong> 人
             </dd>
           </div>
         </dl>
