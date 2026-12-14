@@ -2,6 +2,7 @@
 // 角落 QR code 給同學掃描登入。
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { fmtWhen, isBeforeVoting } from '../../shared/format.ts';
+import { MvpSearchButton } from '../ui/search.tsx';
 import { FINALISTS_PER_TRACK, groupByTrack, isFinalist } from '../../shared/tracks.ts';
 import type { Entry, PublicState } from '../../shared/types.ts';
 import { useLive } from '../api.ts';
@@ -59,6 +60,7 @@ export function Screen() {
         <span class="screen-rules">
           每條賽道各 {pub.votesPerTrack} 票 · 前 {FINALISTS_PER_TRACK} 名進決賽
         </span>
+        <MvpSearchButton class="screen-search" />
         <ConnectionDot connected={live.connected} />
       </footer>
     </div>

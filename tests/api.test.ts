@@ -517,6 +517,21 @@ describe('自薦點評頁', () => {
   });
 });
 
+describe('搜尋 MVP（大螢幕、自薦點評頁）', () => {
+  it('不用登入就拿得到所有 MVP（含網址），依上傳順序；沒上傳的人不會出現', async () => {
+    await ok('vote_submit', { track: 'product', summary: '乙的簡述', token: tk('乙'), url: 'b.example.com', self_rec: false });
+    await ok('vote_submit', { track: 'job', summary: '甲的簡述', token: tk('甲'), url: 'https://a.example.com', title: '甲的作品', self_rec: true });
+    const list = await ok<{ name: string; url: string; track: string; title: string; summary: string }[]>('vote_mvp_list', {});
+    expect(list.map((e) => [e.name, e.url, e.track])).toEqual([
+      ['乙', 'https://b.example.com', 'product'],
+      ['甲', 'https://a.example.com', 'job'],
+    ]);
+    expect(list[1]).toMatchObject({ title: '甲的作品', summary: '甲的簡述' });
+    // 不會帶出自薦、票數、老師等資料
+    expect(JSON.stringify(list)).not.toMatch(/selfRec|self_rec|votes|teacher/);
+  });
+});
+
 describe('自薦點評密碼', () => {
   it('點評密碼只能進點評頁（清單、標記已點評），不能進管理員頁；管理員密碼兩邊都能進', async () => {
     await ok('vote_submit', { track: 'job', summary: '簡述', token: tk('甲'), url: 'https://example.com/a', self_rec: true });

@@ -23,11 +23,14 @@ export function WinBar({
   tone = "black",
   right,
   help,
+  onClose,
 }: {
   title: string;
   tone?: "black" | "yellow" | "purple";
   right?: ComponentChildren;
   help?: ComponentChildren;
+  /** 有給才讓 ✕ 真的能按（例如搜尋視窗） */
+  onClose?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   return (
@@ -54,7 +57,16 @@ export function WinBar({
                 ?
               </span>
             )}
-            <span class="win-btn win-btn-x" aria-hidden="true" />
+            {onClose ? (
+              <button
+                type="button"
+                class="win-btn win-btn-x win-btn-live"
+                aria-label="關閉"
+                onClick={onClose}
+              />
+            ) : (
+              <span class="win-btn win-btn-x" aria-hidden="true" />
+            )}
           </span>
         </span>
       </div>

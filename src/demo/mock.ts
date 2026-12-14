@@ -483,6 +483,19 @@ const handlers: Record<string, (a: Args) => unknown> = {
     str(a.pw) === DEMO_ADMIN_PASSWORD || str(a.pw) === DEMO_REVIEW_PASSWORD
       ? { ok: true }
       : err('unauthorized', `自薦點評密碼錯誤（示範版密碼：${DEMO_REVIEW_PASSWORD}）`),
+  vote_mvp_list() {
+    return [...entries.entries()]
+      .sort((x, y) => x[1].createdAt - y[1].createdAt || x[0] - y[0])
+      .map(([id, e]) => ({
+        id,
+        name: accounts.find((a) => a.id === id)?.name ?? '',
+        title: e.title,
+        summary: e.summary,
+        track: e.track,
+        url: e.url,
+        updatedAt: e.updatedAt,
+      }));
+  },
   vote_admin_selfrec() {
     if (!cfg.reviewOpen) return err('review_closed', '自薦點評已關閉，要再用請到管理員頁重新開放');
     return [...entries.entries()]

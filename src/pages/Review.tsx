@@ -2,13 +2,14 @@
 // 和投票分開：這裡不顯示票數；要用自薦點評密碼（或管理員密碼）登入。點評密碼不能進管理員頁。
 import { useEffect, useState } from "preact/hooks";
 import { isTrack, trackName } from "../../shared/tracks.ts";
-import { fmtShort } from "../../shared/format.ts";
 import type { SelfRecEntry } from "../../shared/types.ts";
 import { shortUrl } from "../../shared/url.ts";
 import { ApiError, rpc } from "../api.ts";
-import { COURSE, QrCode, WinBar, pad2, useToast } from "../ui/common.tsx";
+import { COURSE, WinBar, pad2, useToast } from "../ui/common.tsx";
 import { gameTips, useGame } from "../ui/game.tsx";
 import { Helper } from "../ui/helper.tsx";
+import { MvpSearchButton } from "../ui/search.tsx";
+import { Showing } from "../ui/showing.tsx";
 import { Stamp } from "../ui/stamp.tsx";
 import { AdminLogin, sessionGet, sessionSet } from "./Admin.tsx";
 
@@ -180,6 +181,7 @@ function ReviewBoard({ pw, onLogout }: { pw: string; onLogout: () => void }) {
               隱藏已點評
             </label>
             <span class="review-spacer" />
+            <MvpSearchButton />
             {ordered.length > 0 && (
               <button
                 class="btn btn-solid"
@@ -277,105 +279,4 @@ function reviewTips(onStart: () => void) {
     </>,
     ...gameTips(onStart),
   ];
-}
-
-function Showing(p: {
-  e: SelfRecEntry;
-  index: number;
-  total: number;
-  onPrev: () => void;
-  onNext: () => void;
-  onMark: (v: boolean) => void;
-  onOpen: () => void;
-  onClose: () => void;
-}) {
-  useEffect(() => {
-    const on = (ev: KeyboardEvent) => {
-      if (ev.target instanceof HTMLInputElement) return;
-      if (ev.key === "ArrowRight" || ev.key === "PageDown") p.onNext();
-      else if (ev.key === "ArrowLeft" || ev.key === "PageUp") p.onPrev();
-      else if (ev.key === "Escape") p.onClose();
-    };
-    window.addEventListener("keydown", on);
-    return () => window.removeEventListener("keydown", on);
-  });
-  const e = p.e;
-  return (
-    <section class="showing" aria-live="polite">
-      <WinBar
-        title="NOW SHOWING"
-        tone="yellow"
-        right={
-          <span class="showing-pos">
-            {pad2(p.index + 1)} / {pad2(p.total)}
-          </span>
-        }
-      />
-      <div class="showing-body" key={e.id}>
-        <div class="showing-main">
-          <div class="showing-name">
-            {e.name}
-            {isTrack(e.track) && (
-              <span class="track-tag">{trackName(e.track)}</span>
-            )}
-          </div>
-          <div class="showing-title">{e.title || "（沒有填作品名稱）"}</div>
-          {e.summary && <p class="showing-summary">{e.summary}</p>}
-          <a
-            class="showing-url"
-            href={e.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={p.onOpen}
-            onAuxClick={p.onOpen}
-          >
-            {shortUrl(e.url)} <span aria-hidden="true">↗</span>
-          </a>
-          <div class="showing-meta">最後修改 {fmtShort(e.updatedAt)}</div>
-          {e.reviewed && (
-            <div class="showing-done">
-              <Stamp size={30} /> 已點評
-            </div>
-          )}
-        </div>
-        <div class="showing-qr">
-          <QrCode text={e.url} label={`${e.name} 的 MVP 網址 QR code`} />
-          <span>掃描打開 MVP</span>
-        </div>
-      </div>
-      <div class="showing-actions">
-        <button class="btn" onClick={p.onClose}>
-          ← 回清單
-        </button>
-        <span class="review-spacer" />
-        <button class="btn" disabled={p.index === 0} onClick={p.onPrev}>
-          上一位
-        </button>
-        <button
-          class="btn"
-          disabled={p.index >= p.total - 1}
-          onClick={p.onNext}
-        >
-          下一位
-        </button>
-        <a
-          class="btn"
-          href={e.url}
-          target="_blank"
-          rel="noopener noreferrer"
-          onClick={p.onOpen}
-          onAuxClick={p.onOpen}
-        >
-          打開 MVP ↗
-        </a>
-        <button
-          class={`btn ${e.reviewed ? "" : "btn-solid"}`}
-          onClick={() => p.onMark(!e.reviewed)}
-        >
-          {e.reviewed ? "取消已點評" : "標記已點評"}
-        </button>
-      </div>
-      <p class="showing-keys">鍵盤 ← → 換人、Esc 回清單</p>
-    </section>
-  );
 }

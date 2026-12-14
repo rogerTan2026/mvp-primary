@@ -440,6 +440,16 @@ begin
 end
 $$;
 
+-- 搜尋 MVP（開票大螢幕、自薦點評頁）：所有同學的 MVP 連網址，不用登入（網址等於公開）
+create or replace function public.vote_mvp_list() returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select coalesce(jsonb_agg(jsonb_build_object(
+           'id', e.account_id, 'name', a.name, 'title', e.title, 'summary', e.summary, 'track', e.track,
+           'url', e.url, 'updatedAt', vote.ms(e.updated_at))
+         order by e.created_at, e.account_id), '[]'::jsonb)
+  from vote.entry e join vote.account a on a.id = e.account_id
+$$;
+
 -- 登入：同學用姓名＋手機後四碼；老師用姓名＋管理員密碼 → 發給手機一個憑證 token
 create or replace function public.vote_login(name text, password text) returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
@@ -934,7 +944,7 @@ declare
 begin
   select exists (select 1 from pg_roles where rolname = 'anon') into has_role;
   foreach fn in array array[
-    'vote_state(bigint, text)', 'vote_login(text, text)', 'vote_me(text)', 'vote_logout(text)',
+    'vote_state(bigint, text)', 'vote_mvp_list()', 'vote_login(text, text)', 'vote_me(text)', 'vote_logout(text)',
     'vote_submit(text, text, text, boolean, text, text)', 'vote_cast(text, bigint, boolean)',
     'vote_admin_check(text)', 'vote_review_check(text)', 'vote_admin_overview(text)',
     'vote_admin_settings(text, text, text, integer, jsonb, integer, integer, boolean)',

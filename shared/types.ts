@@ -139,6 +139,17 @@ export interface BallotRow {
 }
 
 /** 老師的自薦點評頁 */
+/** 搜尋 MVP（大螢幕、自薦點評頁）：所有同學的 MVP，不用登入 */
+export interface MvpCard {
+  id: number;
+  name: string;
+  title: string;
+  summary: string;
+  track: TrackValue;
+  url: string;
+  updatedAt: number;
+}
+
 export interface SelfRecEntry {
   id: number;
   name: string;
