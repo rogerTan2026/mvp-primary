@@ -771,7 +771,6 @@ function MyMvp(p: {
               {sc.uploadMode === "auto" && sc.uploadUntil
                 ? `（到 ${fmtWhen(sc.uploadUntil)}）`
                 : ""}
-              ，截止前隨時可以修改。
             </p>
           </div>
         ) : (
