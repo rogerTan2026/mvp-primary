@@ -1194,7 +1194,7 @@ function Teachers(p: {
       </form>
       <p class="muted teacher-note">
         老師的密碼一律是<strong>管理員密碼</strong>
-        （不用生日）；之後換管理員密碼，老師的也跟著換。名單上的同學名字也可以設成老師（他的
+        （不用手機後四碼）；之後換管理員密碼，老師的也跟著換。名單上的同學名字也可以設成老師（他的
         MVP 會被刪除）。
       </p>
     </Card>
@@ -1265,15 +1265,14 @@ function RosterImport(p: {
         )}
       </h2>
       <p class="muted">
-        每行「姓名, 生日」，第一行標題可有可無。生日可以寫
-        0403、2005/04/03、94/4/3；密碼就是生日的月日四碼。可以上傳 CSV，或從
-        Google 試算表直接複製貼上。
+        每行「姓名, 手機」，第一行標題可有可無。手機可以貼整支號碼（0912-345-678）或只寫後四碼；密碼就是手機號碼後四碼。可以上傳
+        CSV，或從 Google 試算表直接複製貼上。
       </p>
       <textarea
         class="text-input roster-text"
         rows={6}
         value={text}
-        placeholder={"姓名,生日\n王小明,2005/04/03\n李大華,0921"}
+        placeholder={"姓名,手機\n王小明,0912-345-678\n李大華,5678"}
         onInput={(e) => {
           setText((e.target as HTMLTextAreaElement).value);
           setPreview(null);
@@ -1310,7 +1309,7 @@ function RosterImport(p: {
             、密碼更新 {preview.passwordChanged.length}、移除{" "}
             {preview.removed.length}
             {noBirthday > 0 &&
-              `；${noBirthday} 人沒有生日（匯入後要另外設定密碼）`}
+              `；${noBirthday} 人沒有手機（匯入後要另外設定密碼）`}
           </p>
           {preview.removed.length > 0 && (
             <p class="form-error">

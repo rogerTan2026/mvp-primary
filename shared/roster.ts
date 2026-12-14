@@ -1,5 +1,5 @@
-// 名單：姓名正規化、生日 → 四碼密碼、CSV 解析。
-// 名單 CSV 每行「姓名, 生日」；生日可以寫 0403、4/3、2005/04/03、2005-4-3、94.4.3、20050403。
+// 名單：姓名正規化、手機號碼 → 後四碼密碼、CSV 解析。
+// 名單 CSV 每行「姓名, 手機」；手機可以貼整支號碼（0912-345-678）或只寫後四碼。
 
 /** 去掉前後空白與零寬字元、全形半形統一（與 schema.sql 的 vote.norm_name 相同）。 */
 export function normalizeName(input: string): string {
@@ -24,28 +24,18 @@ export function nameKey(input: string): string {
   return normalizeName(input).toLowerCase();
 }
 
-/** 生日 → 月日四碼（MMDD）。看不懂回傳 null；空白回傳 ''（沒有生日，之後在管理員頁設定密碼）。 */
-export function birthdayCode(input: string): string | null {
+/**
+ * 手機號碼 → 後四碼（同學的密碼）。可以貼整支號碼：0912-345-678、0912345678、+886 912 345 678，
+ * 或 Excel 吃掉開頭 0 的 912345678，也可以只寫四碼 5678。
+ * 少於 4 個數字或有其他文字回傳 null；空白回傳 ''（沒有手機，之後在管理員頁設定密碼）。
+ */
+export function phoneCode(input: string): string | null {
   const s = input.normalize('NFKC').trim();
   if (s === '') return '';
-  let month: number;
-  let day: number;
-  if (/^\d{3,4}$/.test(s)) {
-    const p = s.padStart(4, '0');
-    month = Number(p.slice(0, 2));
-    day = Number(p.slice(2));
-  } else if (/^\d{8}$/.test(s)) {
-    month = Number(s.slice(4, 6));
-    day = Number(s.slice(6));
-  } else {
-    // 2005/04/03、94.4.3、4/3、4月3日
-    const parts = s.split(/[/\-.年月日\s]+/).filter(Boolean);
-    if (parts.length < 2 || parts.length > 3 || !parts.every((x) => /^\d+$/.test(x))) return null;
-    month = Number(parts[parts.length - 2]);
-    day = Number(parts[parts.length - 1]);
-  }
-  if (!(month >= 1 && month <= 12 && day >= 1 && day <= 31)) return null;
-  return String(month).padStart(2, '0') + String(day).padStart(2, '0');
+  if (!/^[+\d\s\-().]+$/.test(s)) return null;
+  const digits = s.replace(/\D/g, '');
+  if (digits.length < 4) return null;
+  return digits.slice(-4);
 }
 
 /** 解析一行 CSV（支援雙引號欄位）。 */
@@ -76,6 +66,7 @@ function splitCsvLine(line: string, delimiter: string): string[] {
 
 export interface RosterRow {
   name: string;
+  /** 密碼四碼（手機後四碼）；欄位名沿用 birthday，和資料庫的參數一致 */
   birthday: string;
 }
 
@@ -85,11 +76,11 @@ export interface RosterParse {
 }
 
 const HEADER_NAME = /^(姓名|名字|name|學生|學生姓名)$/i;
-const HEADER_BIRTHDAY = /^(生日|出生日期|生日四碼|密碼|birthday|birth|dob)$/i;
+const HEADER_BIRTHDAY = /^(手機|手機號碼|手機後四碼|電話|行動電話|聯絡電話|密碼|phone|mobile|cell)$/i;
 
 /**
  * 解析名單：可以是 CSV（逗號）或從 Google 試算表複製貼上（Tab）。
- * 有標題列時依標題找「姓名」「生日」兩欄；沒有標題時第 1 欄是姓名、第 2 欄是生日。
+ * 有標題列時依標題找「姓名」「手機」兩欄；沒有標題時第 1 欄是姓名、第 2 欄是手機。
  */
 export function parseRoster(text: string): RosterParse {
   const lines = text
@@ -110,7 +101,7 @@ export function parseRoster(text: string): RosterParse {
     const hb = head.findIndex((h) => HEADER_BIRTHDAY.test(h.normalize('NFKC')));
     bdCol = hb;
     start = 1;
-    if (hb < 0) errors.push('標題列找不到「生日」欄，所有人都沒有密碼（之後要在管理員頁一個一個設定）');
+    if (hb < 0) errors.push('標題列找不到「手機」欄，所有人都沒有密碼（之後要在管理員頁一個一個設定）');
   }
   const seen = new Set<string>();
   for (let i = start; i < lines.length; i++) {
@@ -127,9 +118,9 @@ export function parseRoster(text: string): RosterParse {
       continue;
     }
     seen.add(key);
-    const birthday = birthdayCode(rawBd);
+    const birthday = phoneCode(rawBd);
     if (birthday === null) {
-      errors.push(`第 ${i + 1} 行：「${name}」的生日「${rawBd}」看不懂（例如 0403、2005/04/03）`);
+      errors.push(`第 ${i + 1} 行：「${name}」的手機「${rawBd}」看不懂（例如 0912-345-678 或後四碼 5678）`);
       continue;
     }
     rows.push({ name, birthday });

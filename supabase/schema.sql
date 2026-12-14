@@ -6,7 +6,7 @@
 --   每人一份 MVP（網址＋作品名稱＋簡述＋賽道＋是否自薦），開放上傳後隨時可以修改；
 --   五條賽道（求職品牌、實用產品、創意互動、接案網站、海外與遠端），賽道內自己比，每條賽道前 2 名進決賽。
 --   每條賽道每人 2 票（管理員可改），投給不同的 MVP，不能投自己；票數即時公開。
---   老師用姓名＋管理員密碼登入投票（不用生日），老師一票算 3 票（管理員可改），算進總分但不標出來。
+--   同學用姓名＋手機後四碼登入；老師用姓名＋管理員密碼登入投票，老師一票算 3 票（管理員可改），算進總分但不標出來。
 --   上傳與投票各有時間表（預設 12/14 17:00～12/21 17:00 上傳、12/21 18:59～12/28 16:00 投票），管理員也可以手動開放或關閉。
 --   自薦是課堂點評用的（12/21），只有老師的自薦點評頁看得到，投票頁面不顯示。
 -- 這個檔案可以重複執行（會更新函式、保留資料）。
@@ -76,7 +76,7 @@ update vote.config
 update vote.config set voting_from = '2026-12-21 18:59:00+08'
  where id = 1 and voting_from = '2026-12-21 18:00:00+08';
 
--- 名單＝帳號：姓名＋生日四碼（只存加鹽雜湊）
+-- 名單＝帳號：姓名＋手機後四碼（只存加鹽雜湊）
 create table if not exists vote.account (
   id bigint generated always as identity primary key,
   name_key text not null unique,
@@ -440,7 +440,7 @@ begin
 end
 $$;
 
--- 登入：同學用姓名＋生日四碼；老師用姓名＋管理員密碼 → 發給手機一個憑證 token
+-- 登入：同學用姓名＋手機後四碼；老師用姓名＋管理員密碼 → 發給手機一個憑證 token
 create or replace function public.vote_login(name text, password text) returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
 declare
@@ -471,7 +471,7 @@ begin
            locked_until = case when acc.fails + 1 >= 5 then now() + interval '1 minute' end
      where id = acc.id;
     return vote.err('bad_password', case when acc.role = 'teacher' then '密碼錯誤（老師帳號用管理員密碼）'
-                                         else '密碼錯誤（生日四碼，如 0403）' end);
+                                         else '密碼錯誤（手機號碼後四碼）' end);
   end if;
   update vote.account set fails = 0, locked_until = null, last_seen = now() where id = acc.id;
   v_token := replace(gen_random_uuid()::text, '-', '') || replace(gen_random_uuid()::text, '-', '');
@@ -691,7 +691,7 @@ $$;
 
 -- 匯入名單：entries = [{name, birthday: 'MMDD'}]，取代整份名單。
 -- apply = false 只預覽（新增、改密碼、移除的人，以及會一起刪掉的 MVP 與票）。
--- 姓名相同的人保留他的 MVP 和票；生日一樣就不重設密碼（已登入的手機不會被登出）。
+-- 姓名相同的人保留他的 MVP 和票；手機後四碼一樣就不重設密碼（已登入的手機不會被登出）。
 create or replace function public.vote_admin_roster(pw text, entries jsonb, apply boolean default false) returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
 declare
@@ -725,8 +725,9 @@ begin
     if v_name = '' or length(v_name) > 40 then v_errors := v_errors || format('第 %s 筆：姓名是空的或太長', i); continue; end if;
     if v_key = any (v_seen) then v_errors := v_errors || format('第 %s 筆：「%s」重複了', i, v_name); continue; end if;
     v_seen := v_seen || v_key;
-    if v_bd <> '' and not vote.valid_mmdd(v_bd) then
-      v_errors := v_errors || format('第 %s 筆：「%s」的生日「%s」看不懂（要月日四碼，如 0403）', i, v_name, v_bd); continue;
+    -- 密碼四碼（手機後四碼；欄位名沿用 birthday）
+    if v_bd <> '' and v_bd !~ '^[0-9]{4}$' then
+      v_errors := v_errors || format('第 %s 筆：「%s」的手機後四碼「%s」看不懂（要 4 個數字，如 5678）', i, v_name, v_bd); continue;
     end if;
     select * into acc from vote.account a where a.name_key = v_key;
     if not found then
@@ -758,7 +759,7 @@ begin
       on conflict (name_key) do update set name = excluded.name
       returning id into v_id;
       select * into acc from vote.account a where a.id = v_id;
-      -- 老師帳號用管理員密碼，名單上的生日不套用
+      -- 老師帳號用管理員密碼，名單上的手機後四碼不套用
       if acc.role = 'student' and v_bd <> '' and (acc.pw_hash is null or vote.pw_hash(acc.salt, v_bd) <> acc.pw_hash) then
         perform vote.set_password(v_id, v_bd);
       end if;
@@ -779,7 +780,7 @@ begin
 end
 $$;
 
--- 改某位同學的密碼（例如名單上沒有生日的人）
+-- 改某位同學的密碼（例如名單上沒有手機的人、換了手機號碼的人）
 create or replace function public.vote_admin_password(pw text, id bigint, password text) returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
 declare
@@ -830,7 +831,7 @@ begin
   returning id into v_id;
   -- 老師不上傳 MVP；如果原本是同學且交過，一起刪掉（投給它的票退回）
   delete from vote.entry e where e.account_id = v_id;
-  -- 原本用生日登入的手機一律登出；生日密碼清掉（老師用管理員密碼）
+  -- 原本用同學密碼登入的手機一律登出；同學密碼清掉（老師用管理員密碼）
   update vote.account set salt = null, pw_hash = null, fails = 0, locked_until = null where id = v_id;
   delete from vote.session s where s.account_id = v_id;
   perform vote.bump();

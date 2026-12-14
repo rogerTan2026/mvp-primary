@@ -1,5 +1,5 @@
 // 學生端（手機優先）：登入 → 上傳／修改自己的 MVP（選賽道、可勾選自薦）→ 每條賽道各投 2 票 → 分賽道即時開票。
-// 老師也從這裡用姓名＋生日登入，只投票、不上傳。
+// 同學用姓名＋手機後四碼登入；老師也從這裡用姓名＋管理員密碼登入，只投票、不上傳。
 import { useEffect, useMemo, useState } from "preact/hooks";
 import {
   fmtWhen,
@@ -221,7 +221,7 @@ function Login({
               <span class="choice-who">同學・老師</span>
               <span class="choice-title">初選上傳・投票</span>
               <span class="choice-desc">
-                用姓名＋生日四碼登入。同學上傳
+                同學用姓名＋手機後四碼登入，上傳
                 MVP、選賽道；老師與同學每條賽道各投 {perTrack} 票、看即時開票。
               </span>
               <span class="btn btn-solid btn-block choice-go">
@@ -255,10 +255,10 @@ function Login({
                 id="password"
                 value={password}
                 onValue={setPassword}
-                placeholder="生日四碼，如 0403"
+                placeholder="手機號碼後四碼"
               />
               <p class="login-hint">
-                同學的密碼是生日的月日四碼（4 月 3 日 → 0403）；老師用管理員密碼
+                同學的密碼是手機號碼後四碼（0912-345-678 → 5678）；老師用管理員密碼
               </p>
               {error && (
                 <p class="form-error" role="alert">

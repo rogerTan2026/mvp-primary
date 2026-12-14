@@ -1,40 +1,39 @@
 import { describe, expect, it } from 'vitest';
 import { isBeforeVoting, votingStartShort, votingStartText } from '../shared/format.ts';
-import { birthdayCode, parseRoster } from '../shared/roster.ts';
+import { parseRoster, phoneCode } from '../shared/roster.ts';
 import type { Schedule } from '../shared/types.ts';
 import { cleanUrl } from '../shared/url.ts';
 import { shuffledBy } from '../src/ui/common.tsx';
 import { countdownItems } from '../src/ui/countdown.tsx';
 
-describe('生日 → 四碼', () => {
+describe('手機 → 後四碼', () => {
   it.each([
-    ['0403', '0403'],
-    ['403', '0403'],
-    ['4/3', '0403'],
-    ['2005/04/03', '0403'],
-    ['2005-4-3', '0403'],
-    ['94.4.3', '0403'],
-    ['20050403', '0403'],
-    ['2005年4月3日', '0403'],
-    ['１２３１', '1231'],
+    ['0912-345-678', '5678'],
+    ['0912345678', '5678'],
+    ['912345678', '5678'],
+    ['+886 912 345 678', '5678'],
+    ['(02) 2345-6789', '6789'],
+    ['5678', '5678'],
+    ['０９１２３４５６７８', '5678'],
+    ['0012', '0012'],
     ['', ''],
-  ])('%s → %s', (input, out) => expect(birthdayCode(input)).toBe(out));
-  it.each(['1332', '0400', 'abc', '2005/13/01', '1/2/3/4'])('%s 看不懂', (input) => expect(birthdayCode(input)).toBeNull());
+  ])('%s → %s', (input, out) => expect(phoneCode(input)).toBe(out));
+  it.each(['123', 'abc', '0912-ABC', '09/12'])('%s 看不懂', (input) => expect(phoneCode(input)).toBeNull());
 });
 
 describe('名單 CSV', () => {
   it('有標題列：依標題找欄位；Google 試算表貼上（Tab）也可以', () => {
-    const r = parseRoster('學號\t姓名\t生日\nA1\t王小明\t2005/04/03\nA2\t李大華\t0921\n');
+    const r = parseRoster('學號\t姓名\t手機\nA1\t王小明\t0912-345-678\nA2\t李大華\t0921\n');
     expect(r.errors).toEqual([]);
     expect(r.rows).toEqual([
-      { name: '王小明', birthday: '0403' },
+      { name: '王小明', birthday: '5678' },
       { name: '李大華', birthday: '0921' },
     ]);
   });
-  it('沒有標題列：第 1 欄姓名、第 2 欄生日；重複與看不懂的生日列出來', () => {
-    const r = parseRoster('王小明,0403\n王小明,0403\n李大華,13/40\n陳怡君,\n');
+  it('沒有標題列：第 1 欄姓名、第 2 欄手機；重複與看不懂的號碼列出來', () => {
+    const r = parseRoster('王小明,0912345678\n王小明,0912345678\n李大華,12\n陳怡君,\n');
     expect(r.rows).toEqual([
-      { name: '王小明', birthday: '0403' },
+      { name: '王小明', birthday: '5678' },
       { name: '陳怡君', birthday: '' },
     ]);
     expect(r.errors).toHaveLength(2);

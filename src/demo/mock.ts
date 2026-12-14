@@ -1,6 +1,6 @@
 // 示範版的假後端：在瀏覽器記憶體裡模擬 supabase/schema.sql 的 vote_* 函式（同一套規則），
 // 讓網頁不連資料庫也能完整試用。重新整理就回到初始資料。只在 npm run build:demo 時打包。
-import { birthdayCode, charCount, nameKey, normalizeName, normalizeText, SUMMARY_MAX } from '../../shared/roster.ts';
+import { charCount, nameKey, normalizeName, normalizeText, SUMMARY_MAX } from '../../shared/roster.ts';
 import { cleanUrl } from '../../shared/url.ts';
 import { isTrack, TRACKS } from '../../shared/tracks.ts';
 
@@ -256,7 +256,7 @@ const handlers: Record<string, (a: Args) => unknown> = {
         acc.fails = 0;
         acc.lockedUntil = now() + 60_000;
       }
-      return err('bad_password', acc.role === 'teacher' ? `密碼錯誤（老師帳號用管理員密碼：${DEMO_ADMIN_PASSWORD}）` : '密碼錯誤（生日四碼，如 0403）');
+      return err('bad_password', acc.role === 'teacher' ? `密碼錯誤（老師帳號用管理員密碼：${DEMO_ADMIN_PASSWORD}）` : '密碼錯誤（手機號碼後四碼）');
     }
     acc.fails = 0;
     acc.lastSeen = now();
@@ -382,7 +382,7 @@ const handlers: Record<string, (a: Args) => unknown> = {
       if (!name || name.length > 40) return void errors.push(`第 ${i + 1} 筆：姓名是空的或太長`);
       if (seen.has(nameKey(name))) return void errors.push(`第 ${i + 1} 筆：「${name}」重複了`);
       seen.add(nameKey(name));
-      if (bd && birthdayCode(bd) !== bd) return void errors.push(`第 ${i + 1} 筆：「${name}」的生日「${bd}」看不懂（要月日四碼，如 0403）`);
+      if (bd && !/^\d{4}$/.test(bd)) return void errors.push(`第 ${i + 1} 筆：「${name}」的手機後四碼「${bd}」看不懂（要 4 個數字，如 5678）`);
       const acc = byKey(name);
       if (!acc) added.push(name);
       else if (acc.role === 'student' && bd && acc.pw !== bd) changed.push(name);

@@ -72,7 +72,7 @@ beforeEach(async () => {
 });
 
 describe('登入', () => {
-  it('姓名＋生日四碼；全形數字、前後空白也可以', async () => {
+  it('姓名＋手機後四碼；全形數字、前後空白也可以', async () => {
     expect((await call('vote_login', { name: ' 甲 ', password: '０１０１' })).token).toBeTruthy();
   });
   it('名單上沒有的人、密碼錯誤都擋下；連續錯 5 次鎖 1 分鐘', async () => {
@@ -582,13 +582,21 @@ describe('名單與管理員', () => {
     expect(after.entries.map((e) => [e.name, e.votes])).toEqual([['甲', 1]]);
   });
 
-  it('名單錯誤：重複姓名、生日格式錯 → 不匯入', async () => {
+  it('名單錯誤：重複姓名、手機後四碼格式錯 → 不匯入；任何 4 個數字都可以（不限月日）', async () => {
+    const good = await ok<RosterPreview>('vote_admin_roster', {
+      pw: PW,
+      entries: [
+        { name: '甲', birthday: '9876' },
+        { name: '乙', birthday: '0000' },
+      ],
+    });
+    expect(good.ok).toBe(true);
     const r = await ok<RosterPreview>('vote_admin_roster', {
       pw: PW,
       entries: [
         { name: '甲', birthday: '0101' },
         { name: '甲', birthday: '0101' },
-        { name: '乙', birthday: '1332' },
+        { name: '乙', birthday: '12a4' },
       ],
       apply: true,
     });
@@ -597,7 +605,7 @@ describe('名單與管理員', () => {
     expect(r.errors).toHaveLength(2);
   });
 
-  it('沒有生日的人不能登入，管理員設定密碼後就可以', async () => {
+  it('名單上沒有手機的人不能登入，管理員設定密碼後就可以', async () => {
     await ok('vote_admin_roster', { pw: PW, entries: [...PEOPLE.map((name) => ({ name, birthday: '0101' })), { name: '辛', birthday: '' }], apply: true });
     expect((await call('vote_login', { name: '辛', password: '' })).error).toBe('no_password');
     const o = await ok<AdminOverview>('vote_admin_overview', { pw: PW });
